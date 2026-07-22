@@ -55,7 +55,31 @@ class ApiTests(unittest.TestCase):
 
             self.assertEqual(metadata["page"]["title"], "Forsíða")
             self.assertEqual(metadata["revision_count"], 2)
+            self.assertEqual(metadata["selection"]["mode"], "limit")
             self.assertTrue((page_dir / metadata["revisions"][0]["file"]).exists())
+
+    def test_archive_page_can_save_newest_and_specific_version_number(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            page_dir = archive_page(
+                FakeClient(),
+                Path(temp_dir),
+                title="Forsíða",
+                version_number=4,
+            )
+
+            metadata = json.loads((page_dir / "metadata.json").read_text(encoding="utf-8"))
+
+            self.assertEqual(metadata["revision_count"], 2)
+            self.assertEqual(metadata["selection"]["mode"], "version_number")
+            self.assertEqual(metadata["selection"]["requested_version_number"], 4)
+            self.assertEqual(
+                [revision["version_number"] for revision in metadata["revisions"]],
+                [1, 4],
+            )
+            self.assertEqual(
+                [revision["revid"] for revision in metadata["revisions"]],
+                [10, 13],
+            )
 
 
 if __name__ == "__main__":

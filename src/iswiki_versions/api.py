@@ -129,12 +129,26 @@ def archive_page(
     title: str | None = None,
     random: bool = False,
     limit: int = 5,
+    version_number: int | None = None,
 ) -> Path:
     if random == (title is not None):
         raise ValueError("Choose exactly one of title or random.")
+    if version_number is not None and version_number < 1:
+        raise ValueError("version_number must be at least 1")
 
     page = client.random_page() if random else client.page_by_title(title or "")
-    revisions = client.revisions(page.title, limit)
+    revisions = client.revisions(page.title, version_number or limit)
+    selected_version_numbers = list(range(1, len(revisions) + 1))
+    if version_number is not None:
+        if len(revisions) < version_number:
+            raise ValueError(
+                f"Page {page.title!r} only has {len(revisions)} revisions; "
+                f"version {version_number} is not available."
+            )
+        selected_indexes = sorted({0, version_number - 1})
+        revisions = [revisions[index] for index in selected_indexes]
+        selected_version_numbers = [index + 1 for index in selected_indexes]
+
     page_dir = output_dir / safe_filename(page.title)
     revisions_dir = page_dir / "revisions"
     revisions_dir.mkdir(parents=True, exist_ok=True)
@@ -143,8 +157,14 @@ def archive_page(
         "source": client.api_url,
         "page": {"pageid": page.pageid, "title": page.title},
         "revision_count": len(revisions),
+        "selection": {
+            "mode": "version_number" if version_number is not None else "limit",
+            "requested_limit": limit if version_number is None else None,
+            "requested_version_number": version_number,
+        },
         "revisions": [
             {
+                "version_number": selected_version_numbers[index],
                 "revid": revision.revid,
                 "parentid": revision.parentid,
                 "timestamp": revision.timestamp,
@@ -154,7 +174,7 @@ def archive_page(
                 "sha1": revision.sha1,
                 "file": f"revisions/{revision.timestamp}_{revision.revid}.wikitext".replace(":", "-"),
             }
-            for revision in revisions
+            for index, revision in enumerate(revisions)
         ],
     }
 

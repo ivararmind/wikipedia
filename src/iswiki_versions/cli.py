@@ -13,7 +13,18 @@ def build_parser() -> argparse.ArgumentParser:
     selection = parser.add_mutually_exclusive_group(required=True)
     selection.add_argument("--random", action="store_true", help="fetch a random article")
     selection.add_argument("--title", help="fetch a specific article by title")
-    parser.add_argument("--limit", type=int, default=5, help="number of revisions to fetch")
+    revision_selection = parser.add_mutually_exclusive_group()
+    revision_selection.add_argument(
+        "--limit",
+        type=int,
+        default=5,
+        help="number of revisions to fetch",
+    )
+    revision_selection.add_argument(
+        "--version-number",
+        type=int,
+        help="save the newest revision and revision number X, counting backward from newest",
+    )
     parser.add_argument(
         "--output",
         type=Path,
@@ -33,6 +44,7 @@ def main(argv: list[str] | None = None) -> int:
         title=args.title,
         random=args.random,
         limit=args.limit,
+        version_number=args.version_number,
     )
     print(f"Wrote archive to {page_dir}")
     return 0
